@@ -368,15 +368,20 @@ async function start() {
   house = map ? houseFromMap(map) : demoHouse();
   if (!server) pollLive.local = simulatedFeed(house);
   const saved = server ? await fetch('api/runs').then((r) => r.json()).catch(() => []) : [];
-  runs = [...saved, ...MISSIONS.map((m) => ({ id: m.id, name: m.name, mission: m }))];
+  const demo = !map || map.demo;
+  if (!demo) $('note').textContent = '';
+  runs = [...saved, ...(demo ? MISSIONS.map((m) => ({ id: m.id, name: m.name, mission: m })) : [])];
+  if (!runs.length) runs.push({ id: 'none', name: 'No cleans yet', obstacles: [], samples: [{ t: 0, ...house.dock, state: 'idle', battery: 0 }] });
   $('run').append(...runs.map((r) => el('option', { value: r.id, textContent: r.name })));
   for (const r of runs) if (r.mission) Object.assign(r, simulate(house, r.mission));
-  run = runs.find((r) => r.mission); track = trackOf(run);
+  run = runs.find((r) => r.mission) ?? runs[0];
+  if (!run.samples) Object.assign(run, await (await fetch(`api/runs/${run.id}`)).json());
+  track = trackOf(run);
   director.setHouse(house);
   setGame(game);
   await loadRun(run);
-  seek(395); // open mid-game, on the living room rug
-  await setMode('replay');
+  if (demo) seek(395); // open mid-game, on the living room rug
+  await setMode(demo ? 'replay' : 'live');
   await document.fonts.ready;
   $('loading').remove();
   window.arcade = { seek, setGame, setCamera, get t() { return t; }, get track() { return track; }, get mode() { return mode; }, get reel() { return reel; }, get clip() { return clip; }, set adapt(v) { adapt = v; quality = 1; resize(); }, renderer }; // handy in the console

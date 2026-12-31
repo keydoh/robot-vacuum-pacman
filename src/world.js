@@ -37,6 +37,9 @@ const colour = (geo, hex) => {
   return geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
 };
 
+// Compass side (degrees clockwise from the top of the map) that each model's back is on.
+const BACK = { sofa: 180, bed: 180, desk: 180, armchair: 270, toilet: 270, wardrobe: 270, shelf: 270 };
+
 // Cut the corners off a contour so it reads as an arcade maze wall.
 function rounded(loop, r) {
   return loop.flatMap((p, i) => {
@@ -220,9 +223,10 @@ export class World {
 
   #furniture(f) {
     const { skin } = this, [height, main, parts] = PARTS[f.type] ?? PARTS.other, H = height * (skin.tall / 1.05);
-    const wide = f.type === 'shelf' && f.w > f.h;
+    // A stated angle wins; otherwise only shelves are turned, to run along their longer side.
+    const turns = f.angle === undefined ? (f.type === 'shelf' && f.w > f.h ? 1 : 0) : (((Math.round((f.angle - (BACK[f.type] ?? 0)) / 90) % 4) + 4) % 4);
     const geos = parts.map(([x, z, w, d, y0, y1, c]) => {
-      if (wide) [x, z, w, d] = [z, x, d, w];
+      for (let i = 0; i < turns; i++) [x, z, w, d] = [1 - z - d, x, d, w];
       const g = new THREE.BoxGeometry(w * f.w, (y1 - y0) * H, d * f.h).translate((x + w / 2) * f.w, ((y0 + y1) / 2) * H, (z + d / 2) * f.h);
       return colour(g, skin.natural ? c ?? main : skin.furniture);
     });

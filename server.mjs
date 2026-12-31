@@ -8,16 +8,20 @@ import { join, normalize, extname, sep } from 'node:path';
 import { demoHouse } from './src/mock.js';
 import { mapFromHouse } from './src/house.js';
 import { simulatedFeed } from './src/feed.js';
+import { homeAssistant } from './src/homeassistant.js';
 
 const ROOT = import.meta.dirname, RUNS = join(ROOT, 'runs');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary' };
 const PUBLIC = /^(index\.html|style\.css|(src|vendor|scans)\/.+)$/;
 
-// ---- The robot. Swap these two for the real Dreame API. ----
-const house = demoHouse();
-const getMap = async () => mapFromHouse(house);
-const poll = simulatedFeed(house, { speed: Number(process.env.SIM_SPEED ?? 1) });
-// ------------------------------------------------------------
+// The robot: Home Assistant if .env names one, otherwise the simulated demo.
+try { process.loadEnvFile(join(ROOT, '.env')); } catch { /* no .env file */ }
+const { HA_URL, HA_TOKEN, HA_ROBOT } = process.env;
+function demo() {
+  const house = demoHouse();
+  return { getMap: async () => ({ ...mapFromHouse(house), demo: true }), poll: simulatedFeed(house, { speed: Number(process.env.SIM_SPEED ?? 1) }) };
+}
+const { getMap, poll } = HA_TOKEN ? homeAssistant({ url: HA_URL, token: HA_TOKEN, robot: HA_ROBOT }) : demo();
 
 // Record every clean as it happens. Save it when the robot is done, or when the next one starts
 // (the last sample may never arrive if the connection drops).
@@ -36,10 +40,16 @@ async function save() {
   if (rec.saved || rec.samples.length < 2) return;
   rec.saved = true;
   await mkdir(RUNS, { recursive: true });
+  const gaps = rec.samples.slice(1).map((s, i) => s.t - rec.samples[i].t).sort((a, b) => a - b);
+  console.log(`Clean saved: ${rec.samples.length} positions, typically ${gaps[gaps.length >> 1].toFixed(1)} s apart`);
   const name = new Date(rec.started).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
   await writeFile(join(RUNS, `${rec.started}.json`), JSON.stringify({ name, samples: rec.samples, obstacles: rec.obstacles }));
 }
-setInterval(() => record().catch((e) => console.error('poll failed:', e.message)), 1000);
+async function tick() {
+  await record().catch((e) => console.error('poll failed:', e.message));
+  setTimeout(tick, HA_TOKEN ? 2000 : 1000);
+}
+tick();
 
 const routes = {
   async house() {
@@ -72,4 +82,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
     res.end(body);
   } catch { res.writeHead(404).end('Not found'); }
-}).listen(port, host, () => console.log(`http://${host}:${port}`));
+}).listen(port, host, () => console.log(`http://${host}:${port} (${HA_TOKEN ? `robot: ${HA_ROBOT}` : 'demo robot'})`));

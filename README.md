@@ -6,9 +6,9 @@ Watch a robot vacuum clean the house as if it were playing an arcade game. 3D, l
 npm start
 ```
 
-Then open http://127.0.0.1:8080. Needs Node 20.11+; nothing to install. To reach it from other devices on your network: `HOST=0.0.0.0 npm start`. Tests: `npm test`.
+Then open http://127.0.0.1:8080. Needs Node 20.12+; nothing to install. To reach it from other devices on your network: `HOST=0.0.0.0 npm start`. Tests: `npm test`.
 
-The house and the robot are simulated for now.
+Without a connected robot it shows a made-up house and a simulated clean.
 
 ## What the game shows is what the robot did
 
@@ -27,16 +27,19 @@ Keys: `1`-`4` game, `C` camera, space to pause, arrows to skip 10 seconds, `M` s
 
 ## Connecting the real robot
 
-Replace two functions in the marked block at the top of `server.mjs`:
+Needs Home Assistant with the [dreame-vacuum](https://github.com/Tasshack/dreame-vacuum) add-on. Create a file called `.env` next to `server.mjs`:
 
-- `getMap()` returns the map as Valetudo v2 JSON (`pixelSize`, `layers[].compressedPixels`, `entities`). `houseFromMap` in `src/house.js` turns it into walls, rooms and dots. Optional extras in metres: `carpets: [{x, y, w, h}]` and `furniture: [{type, x, y, w, h}]`.
-- `poll(run, since)` returns `{ run, samples, obstacles }` with everything newer than `since`.
-  - `run`: any id that changes with each clean
-  - sample: `{ t, x, y, state, battery }`, `t` in seconds since the clean began, `x`/`y` in metres in the map's frame
-  - `state`: `idle`, `cleaning`, `returning`, `washing`, `charging`, `error` or `done`
-  - obstacle: `{ t, x, y, type }`
+```
+HA_URL=http://homeassistant.local:8123
+HA_TOKEN=a long-lived access token from your Home Assistant profile page
+HA_ROBOT=my_robot
+```
 
-A position every few seconds is enough. Every finished clean is saved in `runs/` and appears in the Clean menu. Delete `runs/` after switching from the simulated robot.
+`HA_ROBOT` is the entity name after `vacuum.`; the map is read from `camera.<HA_ROBOT>_map`. The token gives full access to Home Assistant, so keep `.env` private (it is git-ignored). Without the file you get the demo robot.
+
+The add-on's map camera only describes rooms as rectangles, so walls, doorways and the missed-floor figures are approximate. Every finished clean is saved in `runs/` and appears in the Clean menu.
+
+For any other source, write a module like `src/homeassistant.js` with `getMap()` (Valetudo v2 map JSON) and `poll()` (samples as described at the top of `src/track.js`).
 
 ## Adding the 3D scan
 
@@ -52,5 +55,6 @@ The scan replaces the modelled walls and furniture, and is recoloured to suit ea
 - `src/track.js` samples to game facts: dots, ghosts, events, score
 - `src/world.js`, `src/actors.js`, `src/skins.js` the 3D set, the characters, the colours
 - `src/camera.js`, `src/highlights.js` camera shots, highlight picking
+- `src/homeassistant.js` the real robot, through Home Assistant
 - `src/mock.js`, `src/feed.js` simulated house, robot and live feed
 - `vendor/` three.js r187 (MIT) and fonts (OFL), so it runs offline
