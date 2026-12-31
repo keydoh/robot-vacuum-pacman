@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vacuum arcade</title>
+<meta name="claude:search" content="A 3D dashboard that shows a robot vacuum cleaning a house as if it were playing a classic arcade game. Switch between Pac-Man, Snake, Invaders and a plain house view, watch live, replay a finished clean with a scrubber and flying cameras, or play an automatic highlight reel ending in a score card. The demo house and cleans are made up. Dark neon maze look by default.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body data-game="pacman" data-mode="replay">
+<h1 class="sr">Vacuum arcade</h1>
+<canvas id="view" aria-label="3D view of the house and the robot"></canvas>
+<p id="loading">Loading the house…</p>
+
+<header>
+  <dl id="scores">
+    <div><dt>1UP</dt><dd id="score">0</dd></div>
+    <div><dt>High score</dt><dd id="high">0</dd></div>
+  </dl>
+  <nav id="games" aria-label="Game"></nav>
+  <dl id="vitals">
+    <div><dt>Lives</dt><dd id="lives"></dd></div>
+    <div><dt>Battery</dt><dd id="battery"><i></i><span></span></dd></div>
+  </dl>
+</header>
+
+<section id="status" aria-label="Robot status">
+  <p id="now"></p>
+  <dl>
+    <div><dt>Cleaned</dt><dd id="area"></dd></div>
+    <div><dt>Time</dt><dd id="time"></dd></div>
+    <div><dt id="extraName"></dt><dd id="extra"></dd></div>
+  </dl>
+</section>
+
+<ol id="rooms" aria-label="Rooms cleaned"></ol>
+<p id="banner" role="status"></p>
+<div id="card" hidden><b></b><span></span></div>
+
+<footer>
+  <div id="line">
+    <div id="spans"></div><div id="marks"></div><div id="head"></div>
+    <input id="scrub" type="range" min="0" max="1000" step="0.5" aria-label="Position in the clean">
+  </div>
+  <div id="bar">
+    <div class="seg" id="modes" role="group" aria-label="Mode">
+      <button data-v="live">Live</button><button data-v="replay">Replay</button><button data-v="reel">Highlights</button>
+    </div>
+    <button id="play">Pause</button>
+    <label>Clean <select id="run"></select></label>
+    <label id="rateBox">Speed <select id="rate"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option><option value="30">30×</option></select></label>
+    <label>Camera <select id="camera"></select></label>
+    <button id="mute" aria-pressed="false">Sound</button>
+    <button id="scanOpen" aria-expanded="false" aria-controls="scan">3D scan</button>
+    <button id="scoresOpen">Scores</button>
+    <small id="note">Demo house, simulated robot</small>
+  </div>
+</footer>
+
+<section id="scan" hidden aria-label="3D scan">
+  <h2>3D scan</h2>
+  <p>Drop a .glb file anywhere, or choose one. It replaces the modelled walls and furniture. Line it up with the robot's map using the sliders.</p>
+  <input id="scanFile" type="file" accept=".glb" aria-label="Scan file">
+  <div id="scanSliders" hidden></div>
+  <p id="scanMsg" role="status"></p>
+  <button id="scanCopy" hidden>Copy settings</button> <button id="scanRemove" hidden>Remove scan</button> <button id="scanClose">Close</button>
+</section>
+
+<dialog id="results">
+  <h2 id="resTitle"></h2>
+  <p id="resSub"></p>
+  <div id="resGrid">
+    <ol id="resRooms"></ol>
+    <table><caption>High scores</caption><tbody id="resTable"></tbody></table>
+  </div>
+  <form method="dialog"><button id="again" value="again">Play highlights</button> <button value="close">Close</button></form>
+</dialog>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
